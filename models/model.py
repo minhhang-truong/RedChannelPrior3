@@ -1374,8 +1374,20 @@ class PriorGuidedRE(nn.Module):
         for i in range(self.down_depth):
             self.downs.append(nn.Conv2d(self.ch_in * 2 ** i,
                                                 self.ch_in * 2 ** (i + 1), kernel_size=2, stride=2))
-            self.prior_downs.append(nn.Conv2d(self.ch_in * 2 ** i,
-                                              self.ch_in * 2 ** (i + 1), kernel_size=2, stride=2))
+            #self.prior_downs.append(nn.Conv2d(self.ch_in * 2 ** i,
+            #                                  self.ch_in * 2 ** (i + 1), kernel_size=2, stride=2))
+
+            input_dim = self.ch_in * 2 ** i
+            output_dim = self.ch_in * 2 ** (i + 1)
+            
+            self.prior_downs.append(nn.Sequential(
+                # Downsample bằng cách gộp pixel vào kênh: [C, H, W] -> [4C, H/2, W/2]
+                nn.PixelUnshuffle(downscale_factor=2),
+                # Conv 1x1 để trộn kênh và giảm số kênh về output_dim mong muốn
+                nn.Conv2d(input_dim * 4, output_dim, kernel_size=1, bias=False),
+                nn.GELU() # Thêm non-linearity nhẹ
+            ))
+            
             self.up.append(nn.Sequential(
                 nn.Conv2d(self.ch_in * 2 ** (i + 1), self.ch_in * 2 ** i * 2 ** 2, 1, bias=False),
                 nn.PixelShuffle(2)
